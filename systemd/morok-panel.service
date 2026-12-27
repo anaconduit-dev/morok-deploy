@@ -1,0 +1,43 @@
+[Unit]
+Description=Morok panel (control plane: PKI, config compiler, admin API, subscriptions, gRPC for nodes)
+Documentation=https://github.com/anaconduit-dev/morok
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=morok-panel
+Group=morok-panel
+EnvironmentFile=/etc/morok-panel/panel.env
+ExecStart=/opt/morok-panel/current/morok-panel serve
+Restart=always
+RestartSec=5s
+# Graceful shutdown closes the agents' streams, then stops the gRPC server (internal limit 25 s).
+TimeoutStopSec=30s
+LimitNOFILE=65536
+UMask=0077
+
+# Hardening. The panel keeps all state in PostgreSQL and writes nothing to disk.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

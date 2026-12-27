@@ -1,0 +1,46 @@
+[Unit]
+Description=Morok node agent (manages xray-core, connects to the panel)
+Documentation=https://github.com/anaconduit-dev/morok
+After=network-online.target nginx.service
+Wants=network-online.target nginx.service
+
+[Service]
+Type=simple
+User=morok-node
+Group=morok-node
+EnvironmentFile=-/etc/morok-node/node.env
+ExecStart=/opt/morok-node/current/morok-node run
+Restart=always
+RestartSec=5s
+# Time for: close the stream, final traffic flush, stop xray.
+TimeoutStopSec=30s
+LimitNOFILE=1048576
+UMask=0077
+
+# Xray (child process) listens on loopback only: nginx owns the public 443, so no capabilities.
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# Hardening. Do NOT add MemoryDenyWriteExecute: xray-core (Go) needs it off.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+# AF_NETLINK: the Go runtime lists network interfaces through it.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=true
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/morok-node
+
+[Install]
+WantedBy=multi-user.target
