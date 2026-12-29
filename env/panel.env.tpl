@@ -19,6 +19,10 @@ APP_MASTER_KEY=@APP_MASTER_KEY@
 ADMIN_USER=@ADMIN_USER@
 ADMIN_PASSWORD_HASH='@ADMIN_PASSWORD_HASH@'
 
+# The admin UI lives at https://@ADMIN_DOMAIN@/<ADMIN_PATH>/ ; every other URL (except subscription
+# links) shows the decoy site. Treat the path like a password: it is only protected by being secret.
+ADMIN_PATH=@ADMIN_PATH@
+
 SUB_BASE_URL=https://@ADMIN_DOMAIN@
 PUBLIC_PANEL_URL=https://@ADMIN_DOMAIN@
 # nginx sets X-Forwarded-For from the PROXY protocol address, never from the client.

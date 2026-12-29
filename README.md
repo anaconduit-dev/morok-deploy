@@ -4,8 +4,51 @@ Installers and deployment files for [morok](https://github.com/anaconduit-dev/mo
 managing Xray-core nodes. Bare metal (no Docker): systemd, nginx, PostgreSQL, Certbot. Debian 12/13
 and Ubuntu 22.04/24.04, amd64 and arm64.
 
-> **Status:** deployment files (systemd units, nginx templates, decoy site, backup) are in place.
-> `install-panel.sh` and `install-node.sh` are added in the next steps.
+> **Status:** the panel installer (`install-panel.sh`) is ready. `install-node.sh` is added in the next step.
+
+## Installing the panel
+
+You need a fresh Debian 12/13 or Ubuntu 22.04/24.04 server (amd64 or arm64), root access, two DNS A
+records pointing to it (one for the admin UI, one for the nodes' gRPC connection; no CDN proxy in front)
+and ports 80 and 443 reachable from the internet.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/anaconduit-dev/morok-deploy/main/install-panel.sh | sudo bash
+# or, pinned to a version of the installer itself:
+curl -fsSL https://raw.githubusercontent.com/anaconduit-dev/morok-deploy/v0.1.0/install-panel.sh | sudo MOROK_DEPLOY_REF=v0.1.0 bash
+```
+
+The script asks for the two domains, a Let's Encrypt e-mail, the administrator login and password, the
+PostgreSQL password (Enter = generate) and the panel release (the list comes from GitHub, pre-releases
+included; the default is the latest stable one). Everything can also be given as options for unattended
+runs, see `install-panel.sh --help`.
+
+It then: checks the system and installs missing packages (nginx with the stream module, PostgreSQL,
+Certbot, ufw, jq); opens only SSH, 80 and 443; downloads the release archive and verifies it against
+`SHA256SUMS`; creates the database role and database; writes `/etc/morok-panel/panel.env` with fresh
+secrets and a random 18-character `ADMIN_PATH`; sets up nginx, obtains the certificate, starts the panel
+and checks the result. At the end it prints the admin URL (`https://<admin domain>/<random path>/`),
+the credentials and the `APP_MASTER_KEY` to store safely. Everything is logged to
+`/var/log/morok-install.log` (the credentials are not).
+
+Running it again is safe: with a finished installation it only upgrades the panel (database backup first,
+automatic rollback of the binary if the new version does not start); an interrupted installation is
+resumed and keeps its secrets.
+
+```bash
+sudo bash install-panel.sh status                    # versions, services, certificate, last backup
+sudo bash install-panel.sh --version v0.1.1          # upgrade / pick a release
+sudo bash install-panel.sh uninstall [--purge]       # --purge also deletes database, secrets, certificates
+```
+
+Requires a panel release >= `v0.1.0-rc.2` (the first with `ADMIN_PATH` support). Automatic updates are
+off: upgrades happen only when you run the installer.
+
+### Tests
+
+`bash tests/test-lib.sh` runs the unit tests of the shell helpers (template rendering, URL encoding,
+version comparison, nginx version handling, ...). The nginx configuration is validated by `nginx -t`
+during installation and rolled back when nginx rejects it.
 
 ## Layout
 
@@ -13,8 +56,10 @@ and Ubuntu 22.04/24.04, amd64 and arm64.
 systemd/   morok-panel.service, morok-node.service, morok-panel-backup.{service,timer}
 nginx/     templates (*.tpl): common/ (port 80), panel/ (stream + admin vhost), node/ (stream + decoy vhosts)
 env/       panel.env.tpl, node.env.tpl
-decoy/     three self-contained one-page sites for the node (index.html, 404.html, robots.txt)
+decoy/     three self-contained one-page sites (index.html, 404.html, robots.txt): node decoy and the panel host's front page
 scripts/   morok-panel-backup.sh, certbot-deploy-hook.sh
+lib/       common.sh (helpers shared by the installers), tests/ unit tests for them
+install-panel.sh   the panel installer
 ```
 
 Templates use `@NAME@` placeholders that the installers fill in. `@IPV6@` becomes an empty string or
@@ -30,7 +75,7 @@ the connection on untouched, with the visitor's address in a PROXY protocol head
 
 | SNI | Goes to |
 |---|---|
-| admin domain | nginx https vhost `127.0.0.1:7443` -> panel HTTP `127.0.0.1:8080` (UI, REST API, subscriptions) |
+| admin domain | nginx https vhost `127.0.0.1:7443` -> panel HTTP `127.0.0.1:8080`. The UI is hidden under `/<random 18 characters>/`; subscription links stay public; every other URL shows the decoy site |
 | gRPC domain | panel gRPC `127.0.0.1:7444` (mTLS with the panel's own CA, so it must not be terminated; a small stream hop on `7445` strips the PROXY header) |
 | anything else | refused |
 
