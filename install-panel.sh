@@ -253,7 +253,10 @@ install_packages() {
   if ! dpkg-query -W -f='${Status}' nginx 2>/dev/null | grep -q '^install ok installed$'; then
     local p who
     for p in 80 443; do
-      who=$(port_listeners "$p" | tr '\n' ' ')
+      local raw rc=0
+      raw=$(port_listeners "$p") || rc=$?
+      ((rc == 0)) || die "failed to inspect listeners on port $p (exit $rc)"
+      who=$(printf '%s' "$raw" | tr '\n' ' ')
       [[ -z $who ]] || die "port $p is already used by: $who. Stop it (or use another server) and run again"
     done
   fi

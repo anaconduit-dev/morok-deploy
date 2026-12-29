@@ -308,7 +308,15 @@ apt_install_missing() {
 
 # port_listeners <port>: "process" names listening on that TCP port (empty when free)
 port_listeners() {
-  ss -H -ltnp "sport = :$1" 2>/dev/null | grep -o 'users:(("[^"]*"' | sed 's/users:(("//; s/"$//' | sort -u
+  local port=$1 out rc=0
+  out=$(ss -H -ltnp "sport = :$port" 2>&1) || rc=$?
+  if ((rc != 0)); then
+    printf '%s\n' "$out" >&2
+    return "$rc"
+  fi
+  printf '%s\n' "$out" \
+    | awk 'match($0, /users:\(\("([^"]+)"/, m) { print m[1] }' \
+    | sort -u
 }
 
 public_ipv4() {
